@@ -1,0 +1,9 @@
+/helmet/data
+    ax: 1200
+    ay: 1500
+    az: 1600
+    crash: 1
+    SOS: 0
+    speed: 40.5
+    latitude: 28.7041
+    longitude: 77.1025
