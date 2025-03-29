@@ -1,0 +1,323 @@
+function MainComponent() {
+  const [connected, setConnected] = useState(false);
+  const [helmetWorn, setHelmetWorn] = useState(false);
+  const [location, setLocation] = useState({ lat: null, lng: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [activeSection, setActiveSection] = useState('helmet');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [notificationPermission, setNotificationPermission] = useState('default');
+  const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setConnected(true);
+      setLoading(false);
+    }, 2000);
+const updateInterval = setInterval(() => {
+      setLastUpdated(new Date());
+    }, 30000);
+
+    if ('Notification' in window) {
+      setNotificationPermission(Notification.permission);
+    }
+
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(updateInterval);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!helmetWorn) {
+      const audio = new Audio('/alert.mp3');
+      audio.play().catch(error => console.error('Audio playback failed:', error));
+
+      if (notificationPermission === 'granted') {
+        new Notification('Safety Alert', {
+          body: 'Please wear your helmet before starting the vehicle',
+          icon: '/helmet-icon.png'
+        });
+      } else if (notificationPermission === 'default') {
+        setShowNotificationPrompt(true);
+      }
+    }
+  }, [helmetWorn, notificationPermission]);
+
+  const requestNotificationPermission = async () => {
+    try {
+      const permission = await Notification.requestPermission();
+      setNotificationPermission(permission);
+      setShowNotificationPrompt(false);
+    } catch (error) {
+      console.error('Error requesting notification permission:', error);
+    }
+  };
+const timeout = setTimeout(() => {
+      setConnected(true);
+      setLoading(false);
+    }, 2000);
+const handleSOS = () => {
+    alert("SOS signal sent! Emergency services have been notified.");
+  };
+const renderHelmetSection = () => (
+    <div className="space-y-4">
+      <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
+        <div className="flex items-center justify-between">
+          <div className={`flex items-center space-x-2 px-3 py-1.5 rounded-full transition-colors duration-300 ${
+            connected ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30'
+          }`}>
+            <span className={`font-inter font-medium ${
+              connected ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
+            }`}>
+              {connected ? 'Connected' : 'Disconnected'}
+            </span>
+          </div>
+          <span className="text-gray-700 dark:text-gray-300 font-inter text-sm">
+            Last Updated: {lastUpdated.toLocaleTimeString()}
+          </span>
+        </div>
+      </div>
+
+      <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-8">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white font-inter mb-8 text-center">
+          Helmet Safety Status
+        </h2>
+        
+        <div className="relative flex flex-col items-center justify-center">
+          <div className={`helmet-container relative z-10`}>
+            <img 
+              src="https://ucarecdn.com/45883878-c31a-4566-b77f-70f83f3955a9/-/format/auto/" 
+              alt="Smart Safety Helmet" 
+              className={`w-[200px] h-auto transition-all duration-300 ${helmetWorn ? 'helmet-active' : 'grayscale opacity-40'}`}
+            />
+          </div>
+          
+          <div className="mt-8 text-center transition-all duration-300">
+            <div className={`text-xl font-bold font-inter flex items-center justify-center space-x-2
+              ${helmetWorn ? 'text-green-500' : 'text-yellow-500'}`}>
+              {helmetWorn ? (
+                <>
+                  <i className="fas fa-check-circle"></i>
+                  <span>Helmet Worn — You are Safe</span>
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-exclamation-triangle"></i>
+                  <span>Please Wear Helmet</span>
+                </>
+              )}
+            </div>
+            <div className={`mt-2 text-sm font-inter
+              ${helmetWorn ? 'text-green-700 dark:text-green-300' : 'text-yellow-700 dark:text-yellow-300'}`}>
+              {helmetWorn ? 'Safety protocols active' : 'Safety check required'}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderLocationSection = () => (
+    <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
+      <h2 className="text-xl font-bold text-gray-900 dark:text-white font-inter mb-4">Location Tracking</h2>
+      <div className={`bg-gray-200 dark:bg-gray-700 rounded-lg h-[60vh] flex items-center justify-center 
+        ${!helmetWorn ? 'opacity-50 pointer-events-none' : ''}`}>
+        <span className="text-gray-700 dark:text-gray-300 font-inter">
+          {helmetWorn ? 'Map View' : 'Please wear helmet to access location tracking'}
+        </span>
+      </div>
+    </div>
+  );
+  const renderEmergencySection = () => (
+    <div className="space-y-4">
+      <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white font-inter mb-4">Emergency Contacts</h2>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between p-2 bg-gray-200 dark:bg-gray-700 rounded-lg">
+            <span className="font-inter text-gray-900 dark:text-white">Emergency Services</span>
+            <i className="fas fa-phone text-blue-500"></i>
+          </div>
+          <div className="flex items-center justify-between p-2 bg-gray-200 dark:bg-gray-700 rounded-lg">
+            <span className="font-inter text-gray-900 dark:text-white">Primary Contact</span>
+            <i className="fas fa-phone text-blue-500"></i>
+          </div>
+        </div>
+      </div>
+      
+      <button 
+        onClick={handleSOS}
+        className="w-full bg-red-600 hover:bg-red-700 text-white font-inter py-6 rounded-lg text-xl font-bold transition-colors duration-200 flex items-center justify-center space-x-2"
+      >
+        <i className="fas fa-exclamation-triangle"></i>
+        <span>SOS EMERGENCY</span>
+      </button>
+    </div>
+  );
+const toggleSidebar = () => setSidebarOpen(!sidebarOpen);
+const renderSidebar = () => (
+    <>
+      <div
+        className={`fixed inset-0 bg-black bg-opacity-50 transition-opacity duration-300 ${
+          sidebarOpen ? 'opacity-100 z-40' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={toggleSidebar}
+      />
+      <div
+        className={`fixed top-0 left-0 h-full w-64 bg-gray-900 text-white transform transition-transform duration-300 ease-in-out z-50 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="p-4 border-b border-gray-800">
+          <button onClick={toggleSidebar} className="text-gray-400 hover:text-white">
+            <i className="fas fa-times text-xl"></i>
+          </button>
+        </div>
+        <nav className="p-4">
+          <ul className="space-y-4">
+            <li>
+              <a href="#" className="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors">
+                <i className="fas fa-chart-line text-lg"></i>
+                <span className="font-inter">Dashboard</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" className="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors">
+                <i className="fas fa-user text-lg"></i>
+                <span className="font-inter">My Profile</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" className="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors">
+                <i className="fas fa-envelope text-lg"></i>
+                <span className="font-inter">Contact Us</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </>
+  );
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white dark:bg-gray-900 p-4">
+        <div className="max-w-3xl mx-auto space-y-4">
+          <div className="h-12 bg-gray-200 dark:bg-gray-800 rounded-lg animate-pulse"></div>
+          <div className="h-48 bg-gray-200 dark:bg-gray-800 rounded-lg animate-pulse"></div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-white dark:bg-gray-900 pb-20">
+      <div className="fixed top-0 left-0 right-0 z-30 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+        <div className="max-w-3xl mx-auto px-4 py-2">
+          <button 
+            onClick={toggleSidebar}
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+          >
+            <i className="fas fa-bars text-gray-600 dark:text-gray-400 text-xl"></i>
+          </button>
+        </div>
+      </div>
+      
+      {renderSidebar()}
+      
+      <div className="pt-16">
+        <div className="max-w-3xl mx-auto p-4">
+        {activeSection === 'helmet' && renderHelmetSection()}
+        {activeSection === 'location' && renderLocationSection()}
+        {activeSection === 'emergency' && renderEmergencySection()}
+      </div>
+<nav className="fixed bottom-0 left-0 right-0 bg-gray-100 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
+        <div className="max-w-3xl mx-auto px-4">
+          <div className="flex justify-around py-2">
+            <button
+              onClick={() => setActiveSection('helmet')}
+              className={`flex flex-col items-center p-2 rounded-lg ${
+                activeSection === 'helmet' ? 'text-blue-500' : 'text-gray-600 dark:text-gray-400'
+              }`}
+            >
+              <i className="fas fa-hard-hat text-2xl mb-1"></i>
+              <span className="text-xs font-inter">Safety</span>
+            </button>
+            <button
+              onClick={() => setActiveSection('location')}
+              className={`flex flex-col items-center p-2 rounded-lg ${
+                activeSection === 'location' ? 'text-blue-500' : 'text-gray-600 dark:text-gray-400'
+              }`}
+            >
+              <i className="fas fa-map-marker-alt text-2xl mb-1"></i>
+              <span className="text-xs font-inter">Location</span>
+            </button>
+            <button
+              onClick={() => setActiveSection('emergency')}
+              className={`flex flex-col items-center p-2 rounded-lg ${
+                activeSection === 'emergency' ? 'text-blue-500' : 'text-gray-600 dark:text-gray-400'
+              }`}
+            >
+              <i className="fas fa-exclamation-circle text-2xl mb-1"></i>
+              <span className="text-xs font-inter">Emergency</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+      </div>
+
+      {error && (
+        <div className="fixed bottom-20 left-4 right-4 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-100 p-4 rounded-lg font-inter">
+          {error}
+        </div>
+      )}
+
+      {showNotificationPrompt && (
+        <div className="fixed top-4 left-4 right-4 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-100 p-4 rounded-lg font-inter flex justify-between items-center">
+          <span>Enable notifications for safety alerts?</span>
+          <button
+            onClick={requestNotificationPermission}
+            className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors"
+          >
+            Enable
+          </button>
+        </div>
+      )}
+
+      <style jsx global>{`
+        @keyframes gentleGlow {
+          0% { 
+            filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.3));
+          }
+          50% { 
+            filter: drop-shadow(0 0 20px rgba(34, 197, 94, 0.5));
+          }
+          100% { 
+            filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.3));
+          }
+        }
+
+        .helmet-container {
+          transition: all 0.5s ease;
+        }
+
+        .helmet-active {
+          animation: gentleGlow 3s infinite;
+        }
+
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+
+        @keyframes slideIn {
+          from { transform: translateX(-100%); }
+          to { transform: translateX(0); }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+
