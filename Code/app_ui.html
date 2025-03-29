@@ -1,14 +1,40 @@
 function MainComponent() {
   const [connected, setConnected] = useState(false);
-  const [helmetWorn, setHelmetWorn] = useState(false);
-  const [location, setLocation] = useState({ lat: null, lng: null });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [activeSection, setActiveSection] = useState('helmet');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
-  const [notificationPermission, setNotificationPermission] = useState('default');
-  const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
+const [helmetWorn, setHelmetWorn] = useState(false);
+const [location, setLocation] = useState({ lat: null, lng: null });
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState(null);
+const [activeSection, setActiveSection] = useState('helmet');
+const [sidebarOpen, setSidebarOpen] = useState(false);
+const [lastUpdated, setLastUpdated] = useState(new Date());
+const [notificationPermission, setNotificationPermission] = useState('default');
+const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
+const [speed, setSpeed] = useState(0);
+const [maxSpeed, setMaxSpeed] = useState(0);
+const [distance, setDistance] = useState(0);
+const [tripStartTime, setTripStartTime] = useState(null);
+const [isTracking, setIsTracking] = useState(false);
+const [averageSpeed, setAverageSpeed] = useState(0);
+const [speedReadings, setSpeedReadings] = useState([]);
+const [showProfileModal, setShowProfileModal] = useState(false);
+const [showContactModal, setShowContactModal] = useState(false);
+const [showAnalyticsModal, setShowAnalyticsModal] = useState(false);
+const [analyticsView, setAnalyticsView] = useState('distance');
+const [timeWorn, setTimeWorn] = useState(0);
+const [primaryContact, setPrimaryContact] = useState({ name: 'Jane Doe', phone: '555-0123', email: 'jane@example.com' });
+const [isEditingContact, setIsEditingContact] = useState(false);
+const [tempContact, setTempContact] = useState({});
+const [profileData, setProfileData] = useState({
+    name: 'John Doe',
+    age: '25',
+    totalMiles: 0,
+    totalHours: 0,
+    photo: null
+});
+const [isEditing, setIsEditing] = useState(false);
+const [tempProfileData, setTempProfileData] = useState({});
+const [previewImage, setPreviewImage] = useState(null);
+const [upload, { loading: uploadLoading }] = useUpload();
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -23,11 +49,30 @@ const updateInterval = setInterval(() => {
       setNotificationPermission(Notification.permission);
     }
 
-    return () => {
-      clearTimeout(timeout);
-      clearInterval(updateInterval);
-    };
-  }, []);
+    if ('geolocation' in navigator) {
+      const watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          const speed = position.coords.speed ? position.coords.speed * 2.237 : 0;
+          setSpeed(Math.round(speed));
+          setMaxSpeed(prev => Math.max(prev, speed));
+          
+          if (isTracking) {
+            setSpeedReadings(prev => [...prev, speed]);
+            const avg = speedReadings.reduce((a, b) => a + b, 0) / speedReadings.length;
+            setAverageSpeed(Math.round(avg));
+          }
+        },
+        (error) => console.error('Error getting location:', error),
+        { enableHighAccuracy: true }
+      );
+
+      return () => {
+        navigator.geolocation.clearWatch(watchId);
+        clearTimeout(timeout);
+        clearInterval(updateInterval);
+      };
+    }
+  }, [isTracking, speedReadings]);
 
   useEffect(() => {
     if (!helmetWorn) {
@@ -54,79 +99,86 @@ const updateInterval = setInterval(() => {
       console.error('Error requesting notification permission:', error);
     }
   };
-const timeout = setTimeout(() => {
-      setConnected(true);
-      setLoading(false);
-    }, 2000);
+
 const handleSOS = () => {
     alert("SOS signal sent! Emergency services have been notified.");
   };
-const renderHelmetSection = () => (
+
+const toggleTracking = () => {
+    if (!isTracking) {
+      setTripStartTime(new Date());
+      setSpeedReadings([]);
+      setMaxSpeed(0);
+      setDistance(0);
+    }
+    setIsTracking(!isTracking);
+  };
+
+const handleImageUpload = async (file) => {
+  try {
+    const { url, error } = await upload({ file });
+    if (error) {
+      setError('Failed to upload image');
+      return null;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setPreviewImage(objectUrl);
+    return url;
+  } catch (error) {
+    console.error('Error uploading image:', error);
+    setError('Failed to upload image');
+    return null;
+  }
+};
+
+const renderAnalyticsSection = () => (
     <div className="space-y-4">
-      <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
-        <div className="flex items-center justify-between">
-          <div className={`flex items-center space-x-2 px-3 py-1.5 rounded-full transition-colors duration-300 ${
-            connected ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30'
-          }`}>
-            <span className={`font-inter font-medium ${
-              connected ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
-            }`}>
-              {connected ? 'Connected' : 'Disconnected'}
-            </span>
-          </div>
-          <span className="text-gray-700 dark:text-gray-300 font-inter text-sm">
-            Last Updated: {lastUpdated.toLocaleTimeString()}
-          </span>
+      <div className="bg-[#121212] rounded-lg p-8">
+        <div className="flex justify-between mb-4">
+          <select 
+            value={analyticsView}
+            onChange={(e) => setAnalyticsView(e.target.value)}
+            className="bg-gray-800 text-white rounded-lg p-2"
+          >
+            <option value="distance">Distance Analytics</option>
+            <option value="speed">Speed Analytics</option>
+            <option value="timeWorn">Time Worn Analytics</option>
+          </select>
         </div>
-      </div>
-
-      <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-8">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white font-inter mb-8 text-center">
-          Helmet Safety Status
-        </h2>
         
-        <div className="relative flex flex-col items-center justify-center">
-          <div className={`helmet-container relative z-10`}>
-            <img 
-              src="https://ucarecdn.com/45883878-c31a-4566-b77f-70f83f3955a9/-/format/auto/" 
-              alt="Smart Safety Helmet" 
-              className={`w-[200px] h-auto transition-all duration-300 ${helmetWorn ? 'helmet-active' : 'grayscale opacity-40'}`}
-            />
+        {analyticsView === 'distance' && (
+          <div className="h-64 bg-gray-800 rounded-lg p-4">
+            <div className="text-[#00f7ff] text-xl font-bold mb-2">Total Distance</div>
+            <div className="text-white text-4xl font-bold">{distance.toFixed(1)} mi</div>
           </div>
-          
-          <div className="mt-8 text-center transition-all duration-300">
-            <div className={`text-xl font-bold font-inter flex items-center justify-center space-x-2
-              ${helmetWorn ? 'text-green-500' : 'text-yellow-500'}`}>
-              {helmetWorn ? (
-                <>
-                  <i className="fas fa-check-circle"></i>
-                  <span>Helmet Worn — You are Safe</span>
-                </>
-              ) : (
-                <>
-                  <i className="fas fa-exclamation-triangle"></i>
-                  <span>Please Wear Helmet</span>
-                </>
-              )}
-            </div>
-            <div className={`mt-2 text-sm font-inter
-              ${helmetWorn ? 'text-green-700 dark:text-green-300' : 'text-yellow-700 dark:text-yellow-300'}`}>
-              {helmetWorn ? 'Safety protocols active' : 'Safety check required'}
+        )}
+        
+        {analyticsView === 'speed' && (
+          <div className="h-64 bg-gray-800 rounded-lg p-4">
+            <div className="text-[#00f7ff] text-xl font-bold mb-2">Speed Overview</div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <div className="text-gray-400">Current</div>
+                <div className="text-white text-2xl">{Math.round(speed)} mph</div>
+              </div>
+              <div>
+                <div className="text-gray-400">Average</div>
+                <div className="text-white text-2xl">{Math.round(averageSpeed)} mph</div>
+              </div>
+              <div>
+                <div className="text-gray-400">Max</div>
+                <div className="text-white text-2xl">{Math.round(maxSpeed)} mph</div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderLocationSection = () => (
-    <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-4">
-      <h2 className="text-xl font-bold text-gray-900 dark:text-white font-inter mb-4">Location Tracking</h2>
-      <div className={`bg-gray-200 dark:bg-gray-700 rounded-lg h-[60vh] flex items-center justify-center 
-        ${!helmetWorn ? 'opacity-50 pointer-events-none' : ''}`}>
-        <span className="text-gray-700 dark:text-gray-300 font-inter">
-          {helmetWorn ? 'Map View' : 'Please wear helmet to access location tracking'}
-        </span>
+        )}
+        
+        {analyticsView === 'timeWorn' && (
+          <div className="h-64 bg-gray-800 rounded-lg p-4">
+            <div className="text-[#00f7ff] text-xl font-bold mb-2">Helmet Usage</div>
+            <div className="text-white text-4xl font-bold">{timeWorn} hrs</div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -137,11 +189,69 @@ const renderHelmetSection = () => (
         <div className="space-y-2">
           <div className="flex items-center justify-between p-2 bg-gray-200 dark:bg-gray-700 rounded-lg">
             <span className="font-inter text-gray-900 dark:text-white">Emergency Services</span>
-            <i className="fas fa-phone text-blue-500"></i>
+            <i className="fas fa-phone text-[#00f7ff]"></i>
           </div>
           <div className="flex items-center justify-between p-2 bg-gray-200 dark:bg-gray-700 rounded-lg">
-            <span className="font-inter text-gray-900 dark:text-white">Primary Contact</span>
-            <i className="fas fa-phone text-blue-500"></i>
+            <div>
+              <span className="font-inter text-gray-900 dark:text-white">{primaryContact.name}</span>
+              {isEditingContact ? (
+                <div className="mt-2 space-y-2">
+                  <input
+                    type="text"
+                    value={tempContact.name || primaryContact.name}
+                    onChange={(e) => setTempContact(prev => ({ ...prev, name: e.target.value }))}
+                    className="w-full bg-gray-800 text-white rounded p-1 text-sm"
+                    placeholder="Name"
+                  />
+                  <input
+                    type="tel"
+                    value={tempContact.phone || primaryContact.phone}
+                    onChange={(e) => setTempContact(prev => ({ ...prev, phone: e.target.value }))}
+                    className="w-full bg-gray-800 text-white rounded p-1 text-sm"
+                    placeholder="Phone"
+                  />
+                  <input
+                    type="email"
+                    value={tempContact.email || primaryContact.email}
+                    onChange={(e) => setTempContact(prev => ({ ...prev, email: e.target.value }))}
+                    className="w-full bg-gray-800 text-white rounded p-1 text-sm"
+                    placeholder="Email"
+                  />
+                </div>
+              ) : null}
+            </div>
+            <div className="flex items-center space-x-2">
+              {isEditingContact ? (
+                <>
+                  <button
+                    onClick={() => {
+                      setPrimaryContact(prev => ({ ...prev, ...tempContact }));
+                      setIsEditingContact(false);
+                      setTempContact({});
+                    }}
+                    className="text-[#00f7ff]"
+                  >
+                    <i className="fas fa-check"></i>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsEditingContact(false);
+                      setTempContact({});
+                    }}
+                    className="text-red-500"
+                  >
+                    <i className="fas fa-times"></i>
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => setIsEditingContact(true)}
+                  className="text-[#00f7ff]"
+                >
+                  <i className="fas fa-edit"></i>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -177,22 +287,52 @@ const renderSidebar = () => (
         <nav className="p-4">
           <ul className="space-y-4">
             <li>
-              <a href="#" className="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors">
+              <button 
+                onClick={() => {
+                  setActiveSection('helmet');
+                  toggleSidebar();
+                }}
+                className="w-full flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors"
+              >
                 <i className="fas fa-chart-line text-lg"></i>
                 <span className="font-inter">Dashboard</span>
-              </a>
+              </button>
             </li>
             <li>
-              <a href="#" className="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors">
+              <button 
+                onClick={() => {
+                  setShowProfileModal(true);
+                  toggleSidebar();
+                }}
+                className="w-full flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors"
+              >
                 <i className="fas fa-user text-lg"></i>
                 <span className="font-inter">My Profile</span>
-              </a>
+              </button>
             </li>
             <li>
-              <a href="#" className="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors">
+              <button 
+                onClick={() => {
+                  setShowContactModal(true);
+                  toggleSidebar();
+                }}
+                className="w-full flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors"
+              >
                 <i className="fas fa-envelope text-lg"></i>
                 <span className="font-inter">Contact Us</span>
-              </a>
+              </button>
+            </li>
+            <li>
+              <button 
+                onClick={() => {
+                  setShowAnalyticsModal(true);
+                  toggleSidebar();
+                }}
+                className="w-full flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-800 transition-colors"
+              >
+                <i className="fas fa-chart-bar text-lg"></i>
+                <span className="font-inter">Usage Analytics</span>
+              </button>
             </li>
           </ul>
         </nav>
@@ -228,44 +368,236 @@ const renderSidebar = () => (
       
       <div className="pt-16">
         <div className="max-w-3xl mx-auto p-4">
-        {activeSection === 'helmet' && renderHelmetSection()}
-        {activeSection === 'location' && renderLocationSection()}
-        {activeSection === 'emergency' && renderEmergencySection()}
+          {activeSection === 'helmet' && renderHelmetSection()}
+          {activeSection === 'location' && renderLocationSection()}
+          {activeSection === 'emergency' && renderEmergencySection()}
+          {activeSection === 'analytics' && renderAnalyticsSection()}
+        </div>
+
+        <nav className="fixed bottom-0 left-0 right-0 bg-gray-100 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
+          <div className="max-w-3xl mx-auto px-4">
+            <div className="flex justify-around py-2">
+              <button
+                onClick={() => setActiveSection('helmet')}
+                className={`flex flex-col items-center p-2 rounded-lg transition-colors hover:text-[#00f7ff] ${
+                  activeSection === 'helmet' ? 'text-[#00f7ff]' : 'text-gray-600 dark:text-gray-400'
+                }`}
+              >
+                <i className="fas fa-hard-hat text-2xl mb-1"></i>
+                <span className="text-xs font-inter">Safety</span>
+              </button>
+              <button
+                onClick={() => setActiveSection('location')}
+                className={`flex flex-col items-center p-2 rounded-lg transition-colors hover:text-[#00f7ff] ${
+                  activeSection === 'location' ? 'text-[#00f7ff]' : 'text-gray-600 dark:text-gray-400'
+                }`}
+              >
+                <i className="fas fa-map-marker-alt text-2xl mb-1"></i>
+                <span className="text-xs font-inter">Location</span>
+              </button>
+              <button
+                onClick={() => setActiveSection('analytics')}
+                className={`flex flex-col items-center p-2 rounded-lg transition-colors hover:text-[#00f7ff] ${
+                  activeSection === 'analytics' ? 'text-[#00f7ff]' : 'text-gray-600 dark:text-gray-400'
+                }`}
+              >
+                <i className="fas fa-tachometer-alt text-2xl mb-1"></i>
+                <span className="text-xs font-inter">Analytics</span>
+              </button>
+              <button
+                onClick={() => setActiveSection('emergency')}
+                className={`flex flex-col items-center p-2 rounded-lg transition-colors hover:text-[#00f7ff] ${
+                  activeSection === 'emergency' ? 'text-[#00f7ff]' : 'text-gray-600 dark:text-gray-400'
+                }`}
+              >
+                <i className="fas fa-exclamation-circle text-2xl mb-1"></i>
+                <span className="text-xs font-inter">Emergency</span>
+              </button>
+            </div>
+          </div>
+        </nav>
       </div>
-<nav className="fixed bottom-0 left-0 right-0 bg-gray-100 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
-        <div className="max-w-3xl mx-auto px-4">
-          <div className="flex justify-around py-2">
-            <button
-              onClick={() => setActiveSection('helmet')}
-              className={`flex flex-col items-center p-2 rounded-lg ${
-                activeSection === 'helmet' ? 'text-blue-500' : 'text-gray-600 dark:text-gray-400'
-              }`}
-            >
-              <i className="fas fa-hard-hat text-2xl mb-1"></i>
-              <span className="text-xs font-inter">Safety</span>
-            </button>
-            <button
-              onClick={() => setActiveSection('location')}
-              className={`flex flex-col items-center p-2 rounded-lg ${
-                activeSection === 'location' ? 'text-blue-500' : 'text-gray-600 dark:text-gray-400'
-              }`}
-            >
-              <i className="fas fa-map-marker-alt text-2xl mb-1"></i>
-              <span className="text-xs font-inter">Location</span>
-            </button>
-            <button
-              onClick={() => setActiveSection('emergency')}
-              className={`flex flex-col items-center p-2 rounded-lg ${
-                activeSection === 'emergency' ? 'text-blue-500' : 'text-gray-600 dark:text-gray-400'
-              }`}
-            >
-              <i className="fas fa-exclamation-circle text-2xl mb-1"></i>
-              <span className="text-xs font-inter">Emergency</span>
-            </button>
+
+      {showProfileModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-gray-900 rounded-lg p-6 w-full max-w-md mx-4">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-white font-inter">My Profile</h2>
+              <button 
+                onClick={() => {
+                  setShowProfileModal(false);
+                  setIsEditing(false);
+                  setPreviewImage(null);
+                }}
+                className="text-gray-400 hover:text-white"
+              >
+                <i className="fas fa-times text-xl"></i>
+              </button>
+            </div>
+
+            <div className="space-y-6">
+              <div className="flex flex-col items-center">
+                <div className="relative">
+                  <div className="w-24 h-24 rounded-full overflow-hidden bg-gray-700">
+                    {(isEditing && previewImage) ? (
+                      <img 
+                        src={previewImage}
+                        alt="Profile preview" 
+                        className="w-full h-full object-cover"
+                      />
+                    ) : profileData.photo ? (
+                      <img 
+                        src={profileData.photo} 
+                        alt="Profile" 
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <i className="fas fa-user text-gray-500 text-4xl"></i>
+                      </div>
+                    )}
+                  </div>
+                  {isEditing && (
+                    <label className="absolute bottom-0 right-0 bg-[#00f7ff] rounded-full p-2 cursor-pointer">
+                      <i className="fas fa-camera text-gray-900"></i>
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept="image/*"
+                        onChange={async (e) => {
+                          if (e.target.files?.[0]) {
+                            const url = await handleImageUpload(e.target.files[0]);
+                            if (url) {
+                              setTempProfileData(prev => ({ ...prev, photo: url }));
+                            }
+                          }
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-gray-400 text-sm font-inter mb-1">Name</label>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={tempProfileData.name || profileData.name}
+                      onChange={(e) => setTempProfileData(prev => ({ ...prev, name: e.target.value }))}
+                      className="w-full bg-gray-800 text-white rounded-lg p-2 font-inter"
+                    />
+                  ) : (
+                    <div className="text-white font-inter">{profileData.name}</div>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-gray-400 text-sm font-inter mb-1">Age</label>
+                  {isEditing ? (
+                    <input
+                      type="number"
+                      value={tempProfileData.age || profileData.age}
+                      onChange={(e) => setTempProfileData(prev => ({ ...prev, age: e.target.value }))}
+                      className="w-full bg-gray-800 text-white rounded-lg p-2 font-inter"
+                    />
+                  ) : (
+                    <div className="text-white font-inter">{profileData.age}</div>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-gray-400 text-sm font-inter mb-1">Total Miles</label>
+                  <div className="text-white font-inter">{profileData.totalMiles.toFixed(1)}</div>
+                </div>
+                <div>
+                  <label className="block text-gray-400 text-sm font-inter mb-1">Total Hours</label>
+                  <div className="text-white font-inter">{(profileData.totalHours).toFixed(1)}</div>
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-3 mt-6">
+                {isEditing ? (
+                  <>
+                    <button
+                      onClick={() => {
+                        setIsEditing(false);
+                        setTempProfileData({});
+                        setPreviewImage(null);
+                      }}
+                      className="px-4 py-2 rounded-lg bg-gray-800 text-white font-inter hover:bg-gray-700 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => {
+                        setProfileData(prev => ({ ...prev, ...tempProfileData }));
+                        setIsEditing(false);
+                        setTempProfileData({});
+                        setPreviewImage(null);
+                      }}
+                      className="px-4 py-2 rounded-lg bg-[#00f7ff] text-gray-900 font-inter hover:bg-[#00d8df] transition-colors"
+                    >
+                      Save
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setIsEditing(true);
+                      setTempProfileData({});
+                    }}
+                    className="px-4 py-2 rounded-lg bg-[#00f7ff] text-gray-900 font-inter hover:bg-[#00d8df] transition-colors"
+                  >
+                    Edit
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
-      </nav>
-      </div>
+      )}
+
+      {showContactModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-gray-900 rounded-lg p-6 w-full max-w-md mx-4">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-white font-inter">Contact Us</h2>
+              <button 
+                onClick={() => setShowContactModal(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                <i className="fas fa-times text-xl"></i>
+              </button>
+            </div>
+
+            <div className="space-y-6">
+              <div className="space-y-4">
+                <div className="p-4 bg-gray-800 rounded-lg">
+                  <h3 className="text-white font-inter font-bold mb-2">Prashant Vinod</h3>
+                  <a href="mailto:prashant.vinod@students.iiit.ac.in" 
+                     className="text-[#00f7ff] hover:text-[#00d8df] transition-colors">
+                    prashant.vinod@students.iiit.ac.in
+                  </a>
+                </div>
+                <div className="p-4 bg-gray-800 rounded-lg">
+                  <h3 className="text-white font-inter font-bold mb-2">Manan Trivedi</h3>
+                  <a href="mailto:manan.trivedi@students.iiit.ac.in"
+                     className="text-[#00f7ff] hover:text-[#00d8df] transition-colors">
+                    manan.trivedi@students.iiit.ac.in
+                  </a>
+                </div>
+                <div className="p-4 bg-gray-800 rounded-lg">
+                  <h3 className="text-white font-inter font-bold mb-2">Tanush Garg</h3>
+                  <a href="mailto:tanush.garg@students.iiit.ac.in"
+                     className="text-[#00f7ff] hover:text-[#00d8df] transition-colors">
+                    tanush.garg@students.iiit.ac.in
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="fixed bottom-20 left-4 right-4 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-100 p-4 rounded-lg font-inter">
@@ -274,7 +606,7 @@ const renderSidebar = () => (
       )}
 
       {showNotificationPrompt && (
-        <div className="fixed top-4 left-4 right-4 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-100 p-4 rounded-lg font-inter flex justify-between items-center">
+        <div className="fixed top-16 left-4 right-4 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-100 p-4 rounded-lg font-inter flex justify-between items-center z-50">
           <span>Enable notifications for safety alerts?</span>
           <button
             onClick={requestNotificationPermission}
@@ -314,6 +646,12 @@ const renderSidebar = () => (
         @keyframes slideIn {
           from { transform: translateX(-100%); }
           to { transform: translateX(0); }
+        }
+
+        @keyframes neonPulse {
+          0% { filter: drop-shadow(0 0 2px #00f7ff) drop-shadow(0 0 4px #00f7ff); }
+          50% { filter: drop-shadow(0 0 4px #00f7ff) drop-shadow(0 0 8px #00f7ff); }
+          100% { filter: drop-shadow(0 0 2px #00f7ff) drop-shadow(0 0 4px #00f7ff); }
         }
       `}</style>
     </div>
