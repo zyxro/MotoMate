@@ -41,6 +41,9 @@ void setup() {
 
 void loop() {
   // Reconnect MPU6050 if not connected
+
+  digitalWrite(BUZZER_PIN, HIGH);
+
   if (!mpu.begin()) {
     if (mpuConnected) {
       Serial.println("MPU6050 lost connection. Waiting to reconnect...");
@@ -51,6 +54,7 @@ void loop() {
     return;
   }
 
+  float gx = 0, gy = 0, gz = 0;
   if (mpuConnected) {
     sensors_event_t a, g, temp;
     mpu.getEvent(&a, &g, &temp);
@@ -60,9 +64,9 @@ void loop() {
     float ay = a.acceleration.y + accelY_offset;
     float az = a.acceleration.z + accelZ_offset;
 
-    float gx = g.gyro.x + gyroX_offset;
-    float gy = g.gyro.y + gyroY_offset;
-    float gz = g.gyro.z + gyroZ_offset;
+    gx = g.gyro.x + gyroX_offset;
+    gy = g.gyro.y + gyroY_offset;
+    gz = g.gyro.z + gyroZ_offset;
 
     Serial.print("Accel X: "); Serial.print(ax); Serial.print(" m/s^2, ");
     Serial.print("Y: "); Serial.print(ay); Serial.print(" m/s^2, ");
@@ -75,11 +79,12 @@ void loop() {
     Serial.print("Temp: "); Serial.print(temp.temperature); Serial.println(" °C");
   }
 
-  // Helmet and fall detection
+  // digitalWrite(VCC_CONTROL_PIN, LOW);
+
   int helmetWorn = digitalRead(IR_SENSOR_PIN);
   if (helmetWorn == LOW) {
     digitalWrite(VCC_CONTROL_PIN, HIGH);
-    Serial.println("✅ Helmet worn. Checking vibrations...");
+    Serial.println("✅ Helmet worn. Checking vibrations and gyro...");
 
     int vib1 = digitalRead(VIBRATION_SENSOR_1);
     int vib2 = digitalRead(VIBRATION_SENSOR_2);
@@ -87,8 +92,11 @@ void loop() {
     Serial.print("Vibration1: "); Serial.print(vib1);
     Serial.print(" | Vibration2: "); Serial.println(vib2);
 
-    if (vib1 == HIGH || vib2 == HIGH) {
-      Serial.println("🚨 Fall Detected! Activating buzzer...");
+    bool vibrationTriggered = (vib1 == HIGH || vib2 == HIGH);
+    bool gyroTriggered = (abs(gx) > 4 || abs(gy) > 4 || abs(gz) > 5);
+
+    if (vibrationTriggered || gyroTriggered) {
+      Serial.println("🚨 Fall or Gyro Threshold Exceeded! Activating buzzer...");
       for (int i = 0; i < 10; i++) {
         digitalWrite(BUZZER_PIN, HIGH);
         delay(200);
@@ -98,17 +106,17 @@ void loop() {
       Serial.println("🛑 Buzzer Stopped. Delay 2s...");
       delay(2000);
     }
+
   } else {
     digitalWrite(VCC_CONTROL_PIN, LOW);
-    Serial.println("❌ Helmet not worn. Skipping vibration checks.");
+    Serial.println("❌ Helmet not worn. Skipping checks.");
   }
 
-  digitalWrite(BUZZER_PIN, HIGH);
-  Serial.println("-----------------------------------");
-  delay(500);
 
-  delay(500);
+  Serial.println("-----------------------------------");
+  delay(100);
 }
+
 
 
 void connectMPU() {
